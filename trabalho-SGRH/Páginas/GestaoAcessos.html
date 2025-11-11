@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestão de Acessos</title>
+  <link rel="stylesheet" href="../Styles/CadastroColaboradores.css">
+  <style>
+    /* --- MELHORIAS DE LAYOUT --- */
+    .form-section form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      align-items: end;
+    }
+
+    label {
+      font-weight: 600;
+      color: #333;
+    }
+
+    select, input, button {
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+      width: 100%;
+      transition: all 0.2s ease;
+    }
+
+    select:focus, input:focus {
+      border-color: #007BFF;
+      outline: none;
+      box-shadow: 0 0 3px rgba(0, 123, 255, 0.3);
+    }
+
+    .btn {
+      background-color: #007BFF;
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: 0.3s;
+    }
+
+    .btn:hover {
+      background-color: #0056b3;
+    }
+
+    .colaborador-item {
+      background-color: #f9f9f9;
+      border: 1px solid #ddd;
+      border-radius: 10px;
+      padding: 15px 20px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+    }
+
+    .colaborador-item strong {
+      color: #007BFF;
+      font-size: 15px;
+    }
+
+    .colaborador-info {
+      flex-grow: 1;
+      margin-left: 10px;
+    }
+
+    .colaborador-acoes {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-editar, .btn-excluir {
+      border: none;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: 0.3s;
+    }
+
+    .btn-editar {
+      background-color: #ffc107;
+      color: #333;
+    }
+
+    .btn-editar:hover {
+      background-color: #e0a800;
+    }
+
+    .btn-excluir {
+      background-color: #dc3545;
+      color: white;
+    }
+
+    .btn-excluir:hover {
+      background-color: #c82333;
+    }
+
+  </style>
+</head>
+
+<body>
+  <header class="header">
+    <a href="PainelUser.html" class="back-button">←</a>
+    <h1>Gestão de Acessos</h1>
+  </header>
+
+  <main class="main-content">
+    <section class="form-section">
+      <h2>Definir Acessos</h2>
+      <form id="formAcesso">
+        <div>
+          <label for="funcionario">Funcionário</label>
+          <select id="funcionario" required>
+            <option value="">Selecione um funcionário</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="cargo">Cargo</label>
+          <input type="text" id="cargo" readonly>
+        </div>
+
+        <div>
+          <label for="departamento">Departamento</label>
+          <input type="text" id="departamento" readonly>
+        </div>
+
+        <div>
+          <label for="nivelAcesso">Nível de Acesso</label>
+          <select id="nivelAcesso" required>
+            <option value="">Selecione o nível</option>
+            <option value="Administrador">Administrador</option>
+            <option value="Gerente">Gerente</option>
+            <option value="Colaborador">Colaborador</option>
+            <option value="Restrito">Restrito</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="statusAcesso">Status</label>
+          <select id="statusAcesso" required>
+            <option value="Ativo">Ativo</option>
+            <option value="Inativo">Inativo</option>
+          </select>
+        </div>
+
+        <button type="submit" class="btn">Salvar Acesso</button>
+      </form>
+    </section>
+
+    <section class="list-section">
+      <h2>Lista de Acessos</h2>
+      <ul id="listaAcessos" class="colaborador-list"></ul>
+    </section>
+  </main>
+
+  <script>
+    const funcionarioSelect = document.getElementById('funcionario');
+    const cargoInput = document.getElementById('cargo');
+    const departamentoInput = document.getElementById('departamento');
+    const listaAcessos = document.getElementById('listaAcessos');
+    const form = document.getElementById('formAcesso');
+
+    const colaboradores = JSON.parse(localStorage.getItem('colaboradores')) || [];
+    const acessos = JSON.parse(localStorage.getItem('acessos')) || [];
+
+    // Preencher lista de funcionários
+    colaboradores.forEach(c => {
+      const option = document.createElement('option');
+      option.value = c.cpf;
+      option.textContent = c.nome;
+      funcionarioSelect.appendChild(option);
+    });
+
+    // Atualizar campos automáticos
+    funcionarioSelect.addEventListener('change', () => {
+      const colaborador = colaboradores.find(c => c.cpf === funcionarioSelect.value);
+      if (colaborador) {
+        cargoInput.value = colaborador.cargo;
+        departamentoInput.value = colaborador.setor;
+      } else {
+        cargoInput.value = '';
+        departamentoInput.value = '';
+      }
+    });
+
+    // Renderizar lista
+    function renderAcessos() {
+      listaAcessos.innerHTML = '';
+      if (acessos.length === 0) {
+        listaAcessos.innerHTML = '<p>Nenhum acesso definido ainda.</p>';
+        return;
+      }
+
+      acessos.forEach((a, i) => {
+        const li = document.createElement('li');
+        li.classList.add('colaborador-item');
+        li.innerHTML = `
+          <div class="colaborador-info">
+            <strong>${a.nome}</strong> - ${a.cargo} (${a.departamento})<br>
+            <span>Nível: ${a.nivelAcesso}</span> | <span>Status: ${a.statusAcesso}</span>
+          </div>
+          <div class="colaborador-acoes">
+            <button class="btn-editar" onclick="editarAcesso(${i})">Editar</button>
+            <button class="btn-excluir" onclick="excluirAcesso(${i})">Excluir</button>
+          </div>
+        `;
+        listaAcessos.appendChild(li);
+      });
+    }
+
+    renderAcessos();
+
+    // Salvar novo acesso
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const funcionario = colaboradores.find(c => c.cpf === funcionarioSelect.value);
+      if (!funcionario) {
+        alert('Selecione um funcionário válido.');
+        return;
+      }
+
+      const novoAcesso = {
+        cpf: funcionario.cpf,
+        nome: funcionario.nome,
+        cargo: funcionario.cargo,
+        departamento: funcionario.setor,
+        nivelAcesso: document.getElementById('nivelAcesso').value,
+        statusAcesso: document.getElementById('statusAcesso').value
+      };
+
+      const index = acessos.findIndex(a => a.cpf === funcionario.cpf);
+      if (index >= 0) {
+        acessos[index] = novoAcesso;
+      } else {
+        acessos.push(novoAcesso);
+      }
+
+      localStorage.setItem('acessos', JSON.stringify(acessos));
+      renderAcessos();
+      form.reset();
+      alert('Acesso salvo com sucesso!');
+    });
+
+    // Editar
+    function editarAcesso(index) {
+      const a = acessos[index];
+      funcionarioSelect.value = a.cpf;
+      cargoInput.value = a.cargo;
+      departamentoInput.value = a.departamento;
+      document.getElementById('nivelAcesso').value = a.nivelAcesso;
+      document.getElementById('statusAcesso').value = a.statusAcesso;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Excluir
+    function excluirAcesso(index) {
+      if (confirm('Deseja realmente remover este acesso?')) {
+        acessos.splice(index, 1);
+        localStorage.setItem('acessos', JSON.stringify(acessos));
+        renderAcessos();
+      }
+    }
+  </script>
+</body>
+</html>

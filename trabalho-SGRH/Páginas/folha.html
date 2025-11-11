@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Folha de Pagamento</title>
+  <link rel="stylesheet" href="../Styles/CadastroColaboradores.css">
+  <style>
+    .folha-container {
+      width: 90%;
+      max-width: 900px;
+      margin: 2rem auto;
+      background: #fff;
+      padding: 2rem;
+      border-radius: 12px;
+      box-shadow: 0 0 15px rgba(0,0,0,0.1);
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 1rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 1rem;
+    }
+
+    th, td {
+      border: 1px solid #ccc;
+      padding: 10px;
+      text-align: center;
+    }
+
+    th {
+      background-color: #f4f4f4;
+    }
+
+    input {
+      width: 80px;
+      text-align: center;
+    }
+
+    .btn-salvar {
+      background: #007bff;
+      color: white;
+      padding: 10px 15px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      margin-top: 1rem;
+    }
+
+    .btn-salvar:hover {
+      background: #0056b3;
+    }
+
+    .back-button {
+      text-decoration: none;
+      color: #007bff;
+      font-size: 1.8rem;
+      margin-bottom: 1rem;
+      display: inline-block;
+    }
+
+    .back-button:hover {
+      color: #0056b3;
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <a href="colaboradores.html" class="back-button">←</a>
+    <h1>Folha de Pagamento</h1>
+  </header>
+
+  <main class="folha-container">
+    <h2>Colaboradores Cadastrados</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Nome</th>
+          <th>Salário Base (R$)</th>
+          <th>Desconto (%)</th>
+          <th>Salário Líquido (R$)</th>
+          <th>Data de Pagamento</th>
+        </tr>
+      </thead>
+      <tbody id="tabelaFolha"></tbody>
+    </table>
+
+    <button class="btn-salvar" onclick="salvarFolha()">💾 Salvar Folha</button>
+  </main>
+
+  <script>
+    const tabela = document.getElementById("tabelaFolha");
+    const colaboradores = JSON.parse(localStorage.getItem("colaboradores")) || [];
+    const folhaSalva = JSON.parse(localStorage.getItem("folha")) || {};
+
+    // Função para calcular o 5º dia útil do mês atual
+    function calcularQuintoDiaUtil() {
+      const data = new Date();
+      const mes = data.getMonth();
+      const ano = data.getFullYear();
+      let dia = 1, uteis = 0;
+      while (uteis < 5) {
+        const atual = new Date(ano, mes, dia);
+        const diaSemana = atual.getDay();
+        if (diaSemana !== 0 && diaSemana !== 6) uteis++;
+        dia++;
+      }
+      return new Date(ano, mes, dia - 1).toLocaleDateString("pt-BR");
+    }
+
+    const dataPagamento = calcularQuintoDiaUtil();
+
+    if (colaboradores.length === 0) {
+      tabela.innerHTML = `<tr><td colspan="5">Nenhum colaborador cadastrado.</td></tr>`;
+    } else {
+      colaboradores.forEach(c => {
+        const dados = folhaSalva[c.cpf] || { salarioBase: "", desconto: "", liquido: "" };
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${c.nome}</td>
+          <td><input type="number" min="0" value="${dados.salarioBase}" id="salario-${c.cpf}" oninput="atualizarLiquido('${c.cpf}')"></td>
+          <td><input type="number" min="0" max="100" value="${dados.desconto}" id="desconto-${c.cpf}" oninput="atualizarLiquido('${c.cpf}')"></td>
+          <td id="liquido-${c.cpf}">${dados.liquido || "0,00"}</td>
+          <td>${dataPagamento}</td>
+        `;
+        tabela.appendChild(tr);
+      });
+    }
+
+    function atualizarLiquido(cpf) {
+      const salario = parseFloat(document.getElementById(`salario-${cpf}`).value) || 0;
+      const desconto = parseFloat(document.getElementById(`desconto-${cpf}`).value) || 0;
+      const liquido = salario - (salario * (desconto / 100));
+      document.getElementById(`liquido-${cpf}`).textContent = liquido.toFixed(2).replace('.', ',');
+    }
+
+    function salvarFolha() {
+      const novaFolha = {};
+      colaboradores.forEach(c => {
+        const salario = parseFloat(document.getElementById(`salario-${c.cpf}`).value) || 0;
+        const desconto = parseFloat(document.getElementById(`desconto-${c.cpf}`).value) || 0;
+        const liquido = salario - (salario * (desconto / 100));
+        novaFolha[c.cpf] = { salarioBase: salario, desconto, liquido: liquido.toFixed(2) };
+      });
+
+      localStorage.setItem("folha", JSON.stringify(novaFolha));
+      alert("💾 Folha de pagamento salva com sucesso!");
+    }
+  </script>
+  <script>
+  const form = document.getElementById("formFolha");
+  const lista = document.getElementById("listaFolhas");
+
+  const colaboradores = JSON.parse(localStorage.getItem("colaboradores")) || [];
+  let folhas = JSON.parse(localStorage.getItem("folhas")) || [];
+
+  // Preencher select de funcionários
+  const selectFuncionario = document.getElementById("funcionario");
+  colaboradores.forEach(c => {
+    const option = document.createElement("option");
+    option.value = c.cpf;
+    option.textContent = c.nome;
+    selectFuncionario.appendChild(option);
+  });
+
+  // Calcular salário líquido e salvar folha
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+
+    const cpf = selectFuncionario.value;
+    const colaborador = colaboradores.find(c => c.cpf === cpf);
+    const descontoPercent = parseFloat(document.getElementById("desconto").value) || 0;
+
+    if (!colaborador) {
+      alert("Selecione um funcionário válido!");
+      return;
+    }
+
+    const salarioBase = parseFloat(colaborador.salario || 0);
+    const descontoValor = (salarioBase * descontoPercent) / 100;
+    const salarioLiquido = salarioBase - descontoValor;
+
+    const folha = {
+      cpf,
+      nome: colaborador.nome,
+      cargo: colaborador.cargo,
+      departamento: colaborador.setor,
+      salarioBase,
+      descontoPercent,
+      salarioLiquido,
+      dataPagamento: calcularQuintoDiaUtil()
+    };
+
+    // Salva folha e atualiza colaborador
+    folhas = folhas.filter(f => f.cpf !== cpf);
+    folhas.push(folha);
+    localStorage.setItem("folhas", JSON.stringify(folhas));
+
+    // Atualiza salário do colaborador
+    colaborador.salario = salarioLiquido.toFixed(2);
+    const index = colaboradores.findIndex(c => c.cpf === cpf);
+    colaboradores[index] = colaborador;
+    localStorage.setItem("colaboradores", JSON.stringify(colaboradores));
+
+    renderizarFolhas();
+    alert("Folha de pagamento salva com sucesso!");
+    form.reset();
+  });
+
+  // Calcular 5º dia útil
+  function calcularQuintoDiaUtil() {
+    const hoje = new Date();
+    const mes = hoje.getMonth() + 1;
+    const ano = hoje.getFullYear();
+    let dia = 1, uteis = 0;
+
+    while (uteis < 5) {
+      const data = new Date(ano, mes - 1, dia);
+      const diaSemana = data.getDay();
+      if (diaSemana !== 0 && diaSemana !== 6) uteis++;
+      if (uteis === 5) return data.toLocaleDateString("pt-BR");
+      dia++;
+    }
+  }
+
+  // Renderizar folhas
+  function renderizarFolhas() {
+    list
+
+</body>
+</html>

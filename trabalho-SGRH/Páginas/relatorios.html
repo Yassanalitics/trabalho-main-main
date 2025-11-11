@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Relatórios e Dashboards</title>
+  <link rel="stylesheet" href="../Styles/CadastroColaboradores.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <header class="header">
+    <a href="PainelUser.html" class="back-button">←</a>
+    <h1>Relatórios e Dashboards</h1>
+  </header>
+
+  <main class="main-content">
+    <section class="report-section">
+      <h2>Resumo Geral das Avaliações</h2>
+      <div class="resumo">
+        <p><strong>Total de Avaliações:</strong> <span id="totalAvaliacoes">0</span></p>
+        <p><strong>Média Geral:</strong> <span id="mediaGeral">0</span></p>
+        <p><strong>Departamento com Melhor Desempenho:</strong> <span id="melhorDepto">-</span></p>
+      </div>
+    </section>
+
+    <section class="chart-section">
+      <h2>Desempenho Médio por Departamento</h2>
+      <canvas id="graficoDesempenho"></canvas>
+    </section>
+
+    <section class="chart-section">
+      <h2>Notas por Funcionário</h2>
+      <canvas id="graficoFuncionarios"></canvas>
+    </section>
+  </main>
+
+  <footer>
+    <p>&copy; 2024 SGRH. Desenvolvido para otimizar a gestão de pessoas.</p>
+  </footer>
+
+  <script>
+    const avaliacoes = JSON.parse(localStorage.getItem("avaliacoes")) || [];
+    const totalAvaliacoes = avaliacoes.length;
+
+    const totalElem = document.getElementById("totalAvaliacoes");
+    const mediaElem = document.getElementById("mediaGeral");
+    const deptoElem = document.getElementById("melhorDepto");
+
+    if (totalAvaliacoes === 0) {
+      totalElem.textContent = "0";
+      mediaElem.textContent = "-";
+      deptoElem.textContent = "-";
+    } else {
+      // Média geral
+      const medias = avaliacoes.map(a => Number(a.nota) || 0);
+      const mediaGeral = (medias.reduce((a, b) => a + b, 0) / medias.length).toFixed(2);
+      mediaElem.textContent = mediaGeral;
+
+      // Agrupar por departamento
+      const desempenhoDepto = {};
+      avaliacoes.forEach(a => {
+        if (!desempenhoDepto[a.departamento]) desempenhoDepto[a.departamento] = [];
+        desempenhoDepto[a.departamento].push(Number(a.nota));
+      });
+
+      const mediasDepto = Object.keys(desempenhoDepto).map(depto => {
+        const notas = desempenhoDepto[depto];
+        return {
+          depto,
+          media: notas.reduce((a, b) => a + b, 0) / notas.length
+        };
+      });
+
+      // Melhor departamento
+      mediasDepto.sort((a, b) => b.media - a.media);
+      deptoElem.textContent = mediasDepto[0]?.depto || "-";
+
+      // Atualiza total
+      totalElem.textContent = totalAvaliacoes;
+
+      // Gráfico de departamentos
+      const ctxDepto = document.getElementById("graficoDesempenho");
+      new Chart(ctxDepto, {
+        type: "bar",
+        data: {
+          labels: mediasDepto.map(d => d.depto),
+          datasets: [{
+            label: "Média por Departamento",
+            data: mediasDepto.map(d => d.media),
+            backgroundColor: "rgba(54, 162, 235, 0.7)"
+          }]
+        }
+      });
+
+      // Gráfico de funcionários
+      const desempenhoFunc = {};
+      avaliacoes.forEach(a => {
+        if (!desempenhoFunc[a.funcionario]) desempenhoFunc[a.funcionario] = [];
+        desempenhoFunc[a.funcionario].push(Number(a.nota));
+      });
+
+      const mediasFunc = Object.keys(desempenhoFunc).map(nome => ({
+        nome,
+        media: desempenhoFunc[nome].reduce((a, b) => a + b, 0) / desempenhoFunc[nome].length
+      }));
+
+      const ctxFunc = document.getElementById("graficoFuncionarios");
+      new Chart(ctxFunc, {
+        type: "line",
+        data: {
+          labels: mediasFunc.map(f => f.nome),
+          datasets: [{
+            label: "Desempenho Médio",
+            data: mediasFunc.map(f => f.media),
+            borderColor: "rgba(255, 99, 132, 0.8)",
+            borderWidth: 2,
+            fill: false
+          }]
+        }
+      });
+    }
+  </script>
+</body>
+</html>

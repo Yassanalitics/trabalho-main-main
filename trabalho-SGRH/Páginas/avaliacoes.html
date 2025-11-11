@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Avaliação de Desempenho</title>
+  <link rel="stylesheet" href="../Styles/CadastroColaboradores.css">
+</head>
+<body>
+  <header class="header">
+    <a href="PainelUser.html" class="back-button">←</a>
+    <h1>Avaliações de Desempenho</h1>
+  </header>
+
+  <main class="main-content">
+    <section class="form-section">
+      <h2>Cadastrar Avaliação</h2>
+
+      <form id="formAvaliacao">
+        <div class="form-group">
+          <label for="funcionario">Funcionário</label>
+          <select id="funcionario" required>
+            <option value="">Selecione um funcionário</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="cargo">Cargo</label>
+          <input type="text" id="cargo" readonly required>
+        </div>
+
+        <div class="form-group">
+          <label for="departamento">Departamento</label>
+          <input type="text" id="departamento" readonly required>
+        </div>
+
+        <div class="form-group">
+          <label for="nota">Nota (0 a 10)</label>
+          <input type="number" id="nota" min="0" max="10" step="0.1" required>
+        </div>
+
+        <div class="form-group">
+          <label for="data">Data da Avaliação</label>
+          <input type="date" id="data" required readonly>
+        </div>
+
+        <div class="form-group">
+          <label for="comentarios">Comentários</label>
+          <textarea id="comentarios" rows="3" placeholder="Observações sobre o desempenho..."></textarea>
+        </div>
+
+        <button type="submit" class="btn-primary">Salvar Avaliação</button>
+      </form>
+    </section>
+
+    <section class="list-section">
+      <h2>Histórico de Avaliações</h2>
+      <ul id="listaAvaliacoes" class="colaborador-list"></ul>
+    </section>
+  </main>
+
+  <!-- Modal de Edição -->
+  <div id="modalEditar" class="modal">
+    <div class="modal-content">
+      <span id="fecharModal" class="close-button">&times;</span>
+      <h2>Editar Avaliação</h2>
+
+      <form id="formEditar">
+        <div class="form-group">
+          <label for="edit-funcionario">Funcionário</label>
+          <input type="text" id="edit-funcionario" readonly>
+        </div>
+
+        <div class="form-group">
+          <label for="edit-departamento">Departamento</label>
+          <input type="text" id="edit-departamento" readonly>
+        </div>
+
+        <div class="form-group">
+          <label for="edit-nota">Nota</label>
+          <input type="number" id="edit-nota" min="0" max="10" step="0.1" required>
+        </div>
+
+        <div class="form-group">
+          <label for="edit-comentarios">Comentários</label>
+          <textarea id="edit-comentarios" rows="3"></textarea>
+        </div>
+
+        <button type="submit" class="btn-primary">Salvar Alterações</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const selectFuncionario = document.getElementById("funcionario");
+    const inputCargo = document.getElementById("cargo");
+    const inputDepartamento = document.getElementById("departamento");
+    const inputData = document.getElementById("data");
+    const form = document.getElementById("formAvaliacao");
+    const listaAvaliacoes = document.getElementById("listaAvaliacoes");
+    const modal = document.getElementById("modalEditar");
+    const fecharModal = document.getElementById("fecharModal");
+    const formEditar = document.getElementById("formEditar");
+
+    let avaliacoes = JSON.parse(localStorage.getItem("avaliacoes")) || [];
+    let avaliacaoAtual = null;
+    const colaboradores = JSON.parse(localStorage.getItem("colaboradores")) || [];
+
+    // 🔹 Define a data atual automaticamente
+    function definirDataAtual() {
+      const hoje = new Date();
+      const dataFormatada = hoje.toISOString().split("T")[0];
+      inputData.value = dataFormatada;
+    }
+
+    // 🔹 Carrega funcionários cadastrados
+    function carregarFuncionarios() {
+      colaboradores.forEach(c => {
+        const option = document.createElement("option");
+        option.value = c.cpf; // mantém como identificador
+        option.textContent = c.nome; // mostra apenas o nome
+        selectFuncionario.appendChild(option);
+      });
+    }
+
+    // 🔹 Ao selecionar funcionário, preenche o cargo e departamento automaticamente
+    selectFuncionario.addEventListener("change", () => {
+      const cpfSelecionado = selectFuncionario.value;
+      const colaborador = colaboradores.find(c => c.cpf === cpfSelecionado);
+      if (colaborador) {
+        inputCargo.value = colaborador.cargo || "";
+        inputDepartamento.value = colaborador.setor || "";
+      } else {
+        inputCargo.value = "";
+        inputDepartamento.value = "";
+      }
+    });
+
+    // 🔹 Renderiza lista de avaliações
+    function renderizarAvaliacoes() {
+      listaAvaliacoes.innerHTML = "";
+
+      if (avaliacoes.length === 0) {
+        listaAvaliacoes.innerHTML = "<p>Nenhuma avaliação registrada ainda.</p>";
+        return;
+      }
+
+      avaliacoes.forEach((av, index) => {
+        const li = document.createElement("li");
+        li.classList.add("colaborador-item");
+        li.innerHTML = `
+          <div class="info">
+            <strong>${av.funcionario}</strong> - ${av.cargo}<br>
+            Departamento: ${av.departamento}<br>
+            Nota: ${av.nota} | Data: ${av.data}
+          </div>
+          <button class="btn-secundario" onclick="abrirModal(${index})">Ver Detalhes</button>
+        `;
+        listaAvaliacoes.appendChild(li);
+      });
+    }
+
+    // 🔹 Salva nova avaliação
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const cpfSelecionado = selectFuncionario.value;
+      const colaborador = colaboradores.find(c => c.cpf === cpfSelecionado);
+      const nota = document.getElementById("nota").value;
+      const data = document.getElementById("data").value;
+      const comentarios = document.getElementById("comentarios").value;
+
+      if (!colaborador || !nota || !data) {
+        alert("Por favor, preencha todos os campos obrigatórios.");
+        return;
+      }
+
+      avaliacoes.push({
+        funcionario: colaborador.nome,
+        cargo: colaborador.cargo,
+        departamento: colaborador.setor,
+        nota,
+        data,
+        comentarios
+      });
+
+      localStorage.setItem("avaliacoes", JSON.stringify(avaliacoes));
+      form.reset();
+      definirDataAtual();
+      renderizarAvaliacoes();
+      alert("Avaliação salva com sucesso!");
+    });
+
+    // 🔹 Abrir modal para edição
+    window.abrirModal = (index) => {
+      avaliacaoAtual = index;
+      const av = avaliacoes[index];
+      document.getElementById("edit-funcionario").value = av.funcionario;
+      document.getElementById("edit-departamento").value = av.departamento;
+      document.getElementById("edit-nota").value = av.nota;
+      document.getElementById("edit-comentarios").value = av.comentarios;
+      modal.style.display = "flex";
+    };
+
+    // 🔹 Salvar alterações
+    formEditar.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (avaliacaoAtual !== null) {
+        const av = avaliacoes[avaliacaoAtual];
+        av.nota = document.getElementById("edit-nota").value;
+        av.comentarios = document.getElementById("edit-comentarios").value;
+        localStorage.setItem("avaliacoes", JSON.stringify(avaliacoes));
+        renderizarAvaliacoes();
+        modal.style.display = "none";
+        alert("Alterações salvas com sucesso!");
+      }
+    });
+
+    // 🔹 Fechar modal
+    fecharModal.addEventListener("click", () => modal.style.display = "none");
+    window.addEventListener("click", (e) => { if (e.target === modal) modal.style.display = "none"; });
+
+    // 🔹 Inicialização
+    definirDataAtual();
+    carregarFuncionarios();
+    renderizarAvaliacoes();
+  </script>
+</body>
+</html>
